@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  server:
+    build:
+      context: ./server
+    container_name: simgpio-server
+    networks:
+      - simgpio-net
+    expose:
+      - "50051"
+    # Nếu bạn cần inspect C daemon, có thể mở port:
+    # ports:
+    #   - "50051:50051"
+
+  envoy:
+    image: envoyproxy/envoy:v1.31-latest
+    container_name: simgpio-envoy
+    networks:
+      - simgpio-net
+    depends_on:
+      - server
+    ports:
+      - "8080:8080"     # Envoy → React gọi qua cổng này
+    volumes:
+      - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    command: ["envoy", "-c", "/etc/envoy/envoy.yaml", "-l", "info"]
+
+  web:
+    build:
+      context: ./web
+    container_name: simgpio-web
+    networks:
+      - simgpio-net
+    depends_on:
+      - envoy
+    ports:
+      - "5173:5173"     # React UI
+
+networks:
+  simgpio-net:
+    driver: bridge
